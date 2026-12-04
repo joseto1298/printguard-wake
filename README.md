@@ -64,7 +64,7 @@ nano ~/printguard-wake/printguard-wake.env
 PRINTGUARD_HEALTH=http://192.168.20.202:8000/api/health
 PROXMOX_HOST=192.168.20.200
 PROXMOX_USER=root
-PROXMOX_LXC=202
+PROXMOX_LXC=102
 PROXMOX_MAC=AA:BB:CC:DD:EE:FF
 WOL_BROADCAST=192.168.20.255
 SSH_KEY=/home/pi/.ssh/printguard_wake
@@ -77,9 +77,9 @@ La clave se usa **solo para arrancar el LXC**. El instalador la crea si no
 existe y pregunta si quieres restringirla; lo recomendable es que sí.
 
 > **El ID no es la IP.** `192.168.20.202` es la dirección del LXC; su VMID se
-> obtiene con `pct list` en el host. Los ejemplos usan `202`: cámbialo por el
+> obtiene con `pct list` en el host. Los ejemplos usan `102`: cámbialo por el
 > tuyo. Si el ID no existe, `pct` responde
-> `Configuration file 'nodes/lenovo-proxmox/lxc/202.conf' does not exist`.
+> `Configuration file 'nodes/lenovo-proxmox/lxc/102.conf' does not exist`.
 
 ### 1. Crear la clave
 
@@ -96,19 +96,19 @@ Quedan dos archivos:
 
 ### 2. Exportar la línea restringida
 
-Sustituye `202` por tu ID de LXC:
+Sustituye `102` si tu VMID es otro:
 
 ```bash
 PUB=$(cat ~/.ssh/printguard_wake.pub)
 cat > ~/printguard_wake_authorized_key.txt <<EOF
-command="/usr/sbin/pct status 202 | grep -q running || /usr/sbin/pct start 202",restrict ${PUB}
+command="/usr/sbin/pct status 102 | grep -q running || /usr/sbin/pct start 102",restrict ${PUB}
 EOF
 ```
 
 El archivo contiene exactamente:
 
 ```text
-command="/usr/sbin/pct status 202 | grep -q running || /usr/sbin/pct start 202",restrict ssh-ed25519 AAAA... printguard-wake
+command="/usr/sbin/pct status 102 | grep -q running || /usr/sbin/pct start 102",restrict ssh-ed25519 AAAA... printguard-wake
 ```
 
 ### 3. Llevarla al host Proxmox
@@ -208,7 +208,7 @@ Después: `FIRMWARE_RESTART`.
    ```
 2. **LXC parado**:
    ```bash
-   ssh -i ~/.ssh/printguard_wake root@HOST "pct stop 202"
+   ssh -i ~/.ssh/printguard_wake root@HOST "pct stop 102"
    /home/pi/printguard-wake/printguard_wake.sh
    ```
    Debe arrancarlo y esperar a `api/health`.
