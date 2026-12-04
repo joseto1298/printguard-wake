@@ -62,7 +62,7 @@ nano ~/printguard-wake/printguard-wake.env
 
 ```bash
 PRINTGUARD_HEALTH=http://192.168.20.202:8000/api/health
-PROXMOX_HOST=192.168.20.100
+PROXMOX_HOST=192.168.20.200
 PROXMOX_USER=root
 PROXMOX_LXC=202
 PROXMOX_MAC=AA:BB:CC:DD:EE:FF
@@ -75,6 +75,11 @@ WAIT_SECONDS=180
 
 La clave se usa **solo para arrancar el LXC**. El instalador la crea si no
 existe y pregunta si quieres restringirla; lo recomendable es que sí.
+
+> **El ID no es la IP.** `192.168.20.202` es la dirección del LXC; su VMID se
+> obtiene con `pct list` en el host. Los ejemplos usan `202`: cámbialo por el
+> tuyo. Si el ID no existe, `pct` responde
+> `Configuration file 'nodes/lenovo-proxmox/lxc/202.conf' does not exist`.
 
 ### 1. Crear la clave
 
@@ -109,7 +114,7 @@ command="/usr/sbin/pct status 202 | grep -q running || /usr/sbin/pct start 202",
 ### 3. Llevarla al host Proxmox
 
 ```bash
-scp ~/printguard_wake_authorized_key.txt root@192.168.20.100:/tmp/
+scp ~/printguard_wake_authorized_key.txt root@192.168.20.200:/tmp/
 ```
 
 En Proxmox:
@@ -127,7 +132,7 @@ Si ya hay otras claves, esto **añade** una línea y no toca las demás.
 ### 4. Verificar
 
 ```bash
-ssh -i ~/.ssh/printguard_wake -o BatchMode=yes root@192.168.20.100
+ssh -i ~/.ssh/printguard_wake -o BatchMode=yes root@192.168.20.200
 ```
 
 Debe ejecutar solo el `pct status/start` y salir. Si abre una shell, la

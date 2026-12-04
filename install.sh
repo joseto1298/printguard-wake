@@ -43,8 +43,8 @@ if [[ -t 0 ]]; then
   read -r -p "Proxmox host IP: " host
   [[ -n "${host}" ]] || die "the Proxmox host IP is required"
 
-  read -r -p "PrintGuard LXC ID [202]: " lxc
-  lxc="${lxc:-202}"
+  read -r -p "PrintGuard LXC ID (see pct list): " lxc
+  [[ -n "${lxc}" ]] || die "the LXC ID is required (pct list)"
 
   read -r -p "Proxmox NIC MAC (AA:BB:CC:DD:EE:FF): " mac
   [[ "${mac}" =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || die "invalid MAC address"

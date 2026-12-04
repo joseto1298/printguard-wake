@@ -95,14 +95,14 @@ if command -v ssh >/dev/null 2>&1; then
   if [[ "${SSH_FORCED_COMMAND}" == "1" ]]; then
     # The key is restricted on Proxmox with a forced command. Sending no command
     # is required: OpenSSH ignores whatever the client asks for anyway.
-    ssh -n -i "$SSH_KEY" \
+    ssh -n -T -i "$SSH_KEY" \
         -o BatchMode=yes \
         -o ConnectTimeout=5 \
         -o StrictHostKeyChecking=accept-new \
         "$PROXMOX_USER@$PROXMOX_HOST" \
         >>"$LOG" 2>&1 || log "WARN: forced command failed for LXC $PROXMOX_LXC"
   else
-    ssh -n -i "$SSH_KEY" \
+    ssh -n -T -i "$SSH_KEY" \
         -o BatchMode=yes \
         -o ConnectTimeout=5 \
         -o StrictHostKeyChecking=accept-new \
