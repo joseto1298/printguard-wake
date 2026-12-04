@@ -26,24 +26,24 @@ junto al propio script (`~/printguard-wake.log` si está instalado en `/home/pi`
 Si el host está siempre encendido, el WOL nunca se usa; el script solo arranca
 el LXC si hace falta.
 
-## Instalación manual
+## Instalación
 
-No hay instalador. Copia el script y la configuración a mano:
+```bash
+git clone https://github.com/joseto1298/printguard-wake.git ~/printguard-wake
+cd ~/printguard-wake
+./install.sh
+```
+
+Copia el script a `$HOME`, crea `~/printguard-wake.env` con permisos `600` y
+comprueba las dependencias. No toca systemd, `sudo` ni sudoers.
+
+Si prefieres hacerlo a mano:
 
 ```bash
 install -m 755 printguard_wake.sh ~/printguard_wake.sh
 cp printguard-wake.env.example ~/printguard-wake.env
 chmod 600 ~/printguard-wake.env
-nano ~/printguard-wake.env
 ```
-
-Comprueba que están las dependencias:
-
-```bash
-for c in curl ping ssh python3; do command -v "$c" || echo "falta $c"; done
-```
-
-No toca systemd, `sudo` ni sudoers.
 
 Edita:
 
@@ -130,31 +130,22 @@ Después: `FIRMWARE_RESTART`.
 El repo incluye `moonraker-update-manager.cfg`. Para que Mainsail lo gestione:
 
 1. Sube el repo a GitHub.
-2. Clónalo en la Pi:
+2. Clónalo en la Pi e instala:
 
    ```bash
    git clone https://github.com/joseto1298/printguard-wake.git ~/printguard-wake
+   cd ~/printguard-wake
+   ./install.sh
    ```
 
-3. Copia el script instalado desde el repo:
-
-   ```bash
-   install -m 755 ~/printguard-wake/printguard_wake.sh ~/printguard_wake.sh
-   ```
-
-4. Copia el bloque de `moonraker-update-manager.cfg` en
+3. Copia el bloque de `moonraker-update-manager.cfg` en
    `~/printer_data/config/moonraker.conf`.
-5. Reinicia Moonraker. Ojo: con `off_when_shutdown: True` el reinicio apaga la
+4. Reinicia Moonraker. Ojo: con `off_when_shutdown: True` el reinicio apaga la
    impresora.
-6. En **Mainsail → Actualizaciones** aparecerá `printguard-wake`.
+5. En **Mainsail → Actualizaciones** aparecerá `printguard-wake`.
 
-Como no hay `install_script`, después de cada actualización hay que volver a
-copiar el script:
-
-```bash
-cd ~/printguard-wake && git pull
-install -m 755 printguard_wake.sh ~/printguard_wake.sh
-```
+`install_script: install.sh` vuelve a copiar el script a `$HOME` después de cada
+actualización. No edites la copia instalada: cambia el repo y actualiza.
 
 No edites `~/printguard_wake.sh`: los cambios van al repo y se copian a mano.
 
