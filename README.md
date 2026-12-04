@@ -1,10 +1,10 @@
 # printguard-wake
 
 Despierta el M93p (Proxmox) y arranca el LXC de PrintGuard cuando empieza una
-impresión. Sin systemd, sin `sudo` y sin bloquear `START_PRINT`.
+Klipper. Sin systemd, sin `sudo` y sin retrasar el arranque.
 
 ```
-START_PRINT
+Klipper arranca (sistema_inicio_total)
   └─ _PRINTGUARD_WAKE
        └─ /home/pi/printguard-wake/printguard_wake.sh   (vuelve al instante)
             ├─ ¿PrintGuard responde?  → fin
@@ -40,7 +40,7 @@ El instalador:
 - Escribe `~/printguard-wake/printguard-wake.env` con permisos `600`.
 - Deja `printguard_wake.sh` en el repo, sin copiarlo a `$HOME`.
 - Crea la clave SSH si no existe y muestra el `ssh-copy-id`.
-- Añade a Klipper el `gcode_shell_command`, la macro `_PRINTGUARD_WAKE` y la llamada al inicio de `START_PRINT`.
+- Añade a Klipper el `gcode_shell_command`, la macro `_PRINTGUARD_WAKE` y la llamada en `sistema_inicio_total`.
 - Añade el bloque `[update_manager printguard-wake]` a `moonraker.conf`.
 - Hace copia previa de cada archivo en `~/config_backups/printguard-wake-install-<fecha>/`.
 
@@ -184,14 +184,18 @@ gcode:
     RUN_SHELL_COMMAND CMD=PRINTGUARD_WAKE
 ```
 
-Y al principio de `START_PRINT`, antes de `_START_VALIDATE`:
+Y en `[delayed_gcode sistema_inicio_total]`, al principio de su `gcode:`:
 
 ```ini
-[gcode_macro START_PRINT]
+[delayed_gcode sistema_inicio_total]
+initial_duration: 2.0
 gcode:
     _PRINTGUARD_WAKE
-    {% set actual_diameter = ... %}
+    RUN_SHELL_COMMAND CMD=SPOOLKLIPPER_RESTART
+    ...
 ```
+
+Así se despierta al arrancar Klipper, no en cada impresión.
 
 `gcode_shell_command` vuelve en menos de un segundo porque el script se separa.
 No hace falta `sudo` ni una unit de systemd.

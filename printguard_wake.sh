@@ -2,9 +2,9 @@
 #
 # printguard_wake.sh
 #
-# Wakes the Proxmox host (Wake-on-LAN) and starts the PrintGuard LXC when a
-# print begins. Invoked from Klipper; returns immediately and works in the
-# background so it never delays START_PRINT.
+# Wakes the Proxmox host (Wake-on-LAN) and starts the PrintGuard LXC when
+# Klipper starts (sistema_inicio_total). Returns immediately and works in the
+# background so it never delays Klipper startup.
 #
 # No root and no systemd unit needed.
 

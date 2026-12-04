@@ -128,13 +128,14 @@ install_klipper() {
   local shell_cfg="${CONFIG_DIR}/shell_command.cfg"
   local other_cfg="${CONFIG_DIR}/Macros/other_functions.cfg"
   local print_cfg="${CONFIG_DIR}/Macros/print_main.cfg"
+  local printer_cfg="${CONFIG_DIR}/printer.cfg"
 
   if [[ -f "${shell_cfg}" ]] && ! grep -q '^\[gcode_shell_command PRINTGUARD_WAKE\]' "${shell_cfg}"; then
     backup "${shell_cfg}"
     cat >>"${shell_cfg}" <<EOF
 
 ###########################
-# DESPERTAR PRINTGUARD AL IMPRIMIR
+# DESPERTAR PRINTGUARD AL ARRANCAR KLIPPER
 ###########################
 [gcode_shell_command PRINTGUARD_WAKE]
 command: ${SCRIPT}
@@ -149,7 +150,7 @@ EOF
     cat >>"${other_cfg}" <<'EOF'
 
 ###########################
-# DESPERTAR PRINTGUARD AL IMPRIMIR
+# DESPERTAR PRINTGUARD AL ARRANCAR KLIPPER
 ###########################
 [gcode_macro _PRINTGUARD_WAKE]
 description: "Despierta el M93p y PrintGuard si no están activos"
@@ -159,20 +160,26 @@ EOF
     say "added _PRINTGUARD_WAKE to other_functions.cfg"
   fi
 
-  if [[ -f "${print_cfg}" ]] && ! grep -q '_PRINTGUARD_WAKE' "${print_cfg}"; then
+  # Old installs called it from START_PRINT; remove that line if present.
+  if [[ -f "${print_cfg}" ]] && grep -qE '^[[:space:]]*_PRINTGUARD_WAKE[[:space:]]*$' "${print_cfg}"; then
     backup "${print_cfg}"
-    python3 - "${print_cfg}" <<'PY'
+    sed -i -E '/^[[:space:]]*_PRINTGUARD_WAKE[[:space:]]*$/d' "${print_cfg}"
+    say "removed _PRINTGUARD_WAKE from START_PRINT"
+  fi
+
+  if [[ -f "${printer_cfg}" ]] && ! grep -q '_PRINTGUARD_WAKE' "${printer_cfg}"; then
+    backup "${printer_cfg}"
+    python3 - "${printer_cfg}" <<'PY'
 import pathlib
 import sys
 
 path = pathlib.Path(sys.argv[1])
-text = path.read_text(encoding="utf-8")
-lines = text.splitlines()
+lines = path.read_text(encoding="utf-8").splitlines()
 out = []
 inside = False
 inserted = False
 for line in lines:
-    if line.strip() == "[gcode_macro START_PRINT]":
+    if line.strip() == "[delayed_gcode sistema_inicio_total]":
         inside = True
         out.append(line)
         continue
@@ -184,10 +191,10 @@ for line in lines:
         continue
     out.append(line)
 if not inserted:
-    raise SystemExit("START_PRINT macro not found")
+    raise SystemExit("sistema_inicio_total delayed_gcode not found")
 path.write_text("\n".join(out) + "\n", encoding="utf-8")
 PY
-    say "added _PRINTGUARD_WAKE at the start of START_PRINT"
+    say "added _PRINTGUARD_WAKE to sistema_inicio_total"
   fi
 }
 
