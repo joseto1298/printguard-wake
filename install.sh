@@ -48,6 +48,9 @@ gcode:
 
 Then call _PRINTGUARD_WAKE at the start of START_PRINT.
 
+Optional: copy moonraker-update-manager.cfg into moonraker.conf to update from
+Mainsail. The repo must be cloned at ~/printguard-wake for that block.
+
 Edit ${DEST}/printguard-wake.env, then test:
   /home/pi/printguard_wake.sh
   tail -f ~/printguard-wake.log

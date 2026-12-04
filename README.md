@@ -117,6 +117,28 @@ Después: `FIRMWARE_RESTART`.
 4. **Impresión real**: lanza una pieza y revisa el log; PrintGuard debe estar
    arriba antes de la primera capa.
 
+## Actualizaciones con Moonraker
+
+El repo incluye `moonraker-update-manager.cfg`. Para que Mainsail lo gestione:
+
+1. Sube el repo a GitHub.
+2. Clónalo en la Pi y ejecuta el instalador:
+
+   ```bash
+   git clone https://github.com/joseto1298/printguard-wake.git ~/printguard-wake
+   cd ~/printguard-wake
+   ./install.sh
+   ```
+
+3. Copia el bloque de `moonraker-update-manager.cfg` en
+   `~/printer_data/config/moonraker.conf`.
+4. Reinicia Moonraker. Ojo: con `off_when_shutdown: True` el reinicio apaga la
+   impresora.
+5. En **Mainsail → Actualizaciones** aparecerá `printguard-wake`.
+
+`install_script: install.sh` vuelve a copiar el script a `$HOME` después de cada
+actualización. No edites la copia instalada: cambia el repo y actualiza.
+
 ## Limitaciones
 
 - **Tiempo de arranque**: M93p + LXC + Docker puede tardar 1–2 minutos. La
