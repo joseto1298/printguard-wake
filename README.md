@@ -34,16 +34,25 @@ cd ~/printguard-wake
 ./install.sh
 ```
 
-Copia el script a `$HOME`, crea `~/printguard-wake.env` con permisos `600` y
-comprueba las dependencias. No toca systemd, `sudo` ni sudoers.
+El instalador:
 
-Si prefieres hacerlo a mano:
+- Pregunta la URL de salud, IP del host, ID del LXC, MAC, broadcast, clave SSH y espera.
+- Escribe `~/printguard-wake.env` con permisos `600`.
+- Copia `printguard_wake.sh` a `$HOME`.
+- Crea la clave SSH si no existe y muestra el `ssh-copy-id`.
+- Añade a Klipper el `gcode_shell_command`, la macro `_PRINTGUARD_WAKE` y la llamada al inicio de `START_PRINT`.
+- Añade el bloque `[update_manager printguard-wake]` a `moonraker.conf`.
+- Hace copia previa de cada archivo en `~/config_backups/printguard-wake-install-<fecha>/`.
+
+Opciones:
 
 ```bash
-install -m 755 printguard_wake.sh ~/printguard_wake.sh
-cp printguard-wake.env.example ~/printguard-wake.env
-chmod 600 ~/printguard-wake.env
+./install.sh --no-klipper    # no toca las macros
+./install.sh --no-moonraker  # no toca moonraker.conf
 ```
+
+Si no hay terminal interactiva, copia el `.env.example` y tendrás que editarlo a mano.
+No toca systemd, `sudo` ni sudoers.
 
 Edita:
 
