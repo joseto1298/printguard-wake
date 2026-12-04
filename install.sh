@@ -55,6 +55,13 @@ if [[ -t 0 ]]; then
   read -r -p "SSH key [${DEST}/.ssh/printguard_wake]: " key
   key="${key:-${DEST}/.ssh/printguard_wake}"
 
+  read -r -p "Restrict this key to pct status/start on Proxmox? [Y/n]: " restrict
+  if [[ "${restrict:-Y}" =~ ^[Yy] ]]; then
+    forced=1
+  else
+    forced=0
+  fi
+
   read -r -p "Wait seconds [180]: " wait
   wait="${wait:-180}"
 
@@ -66,6 +73,7 @@ PROXMOX_LXC=${lxc}
 PROXMOX_MAC=${mac}
 WOL_BROADCAST=${broadcast}
 SSH_KEY=${key}
+SSH_FORCED_COMMAND=${forced:-0}
 WAIT_SECONDS=${wait}
 EOF
   chmod 600 "${ENV_FILE}"
@@ -91,6 +99,7 @@ if [[ -f "${ENV_FILE}" ]]; then
   source "${ENV_FILE}"
 fi
 key="${SSH_KEY:-${DEST}/.ssh/printguard_wake}"
+forced="${SSH_FORCED_COMMAND:-0}"
 if [[ ! -f "${key}" ]]; then
   if [[ -t 0 ]]; then
     read -r -p "SSH key ${key} does not exist. Create it now? [Y/n]: " answer
@@ -104,6 +113,12 @@ fi
 if [[ -f "${key}.pub" ]]; then
   say "copy the public key to Proxmox with:"
   say "  ssh-copy-id -i ${key}.pub root@${PROXMOX_HOST:-PROXMOX_HOST}"
+  if [[ "${forced}" == "1" ]]; then
+    say ""
+    say "Then restrict it on the Proxmox host. Edit /root/.ssh/authorized_keys"
+    say "and put this in front of the printguard-wake line:"
+    say "command=\"/usr/sbin/pct status ${PROXMOX_LXC:-202} | grep -q running || /usr/sbin/pct start ${PROXMOX_LXC:-202}\",restrict"
+  fi
 fi
 
 # ------------------------------------------------------------- klipper ------

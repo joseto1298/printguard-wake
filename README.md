@@ -73,11 +73,32 @@ WAIT_SECONDS=180
 
 ## Clave SSH
 
+La clave se usa **solo para arrancar el LXC**. El instalador la crea si no
+existe y pregunta si quieres restringirla; lo recomendable es que sí.
+
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/printguard_wake -N ""
 ssh-copy-id -i ~/.ssh/printguard_wake.pub root@192.168.20.100
-ssh -i ~/.ssh/printguard_wake root@192.168.20.100 "pct status 202"
 ```
+
+Después, en el host Proxmox, edita `/root/.ssh/authorized_keys` y deja la línea
+así:
+
+```text
+command="/usr/sbin/pct status 202 | grep -q running || /usr/sbin/pct start 202",restrict ssh-ed25519 AAAA... printguard-wake
+```
+
+Y en `~/printguard-wake.env`:
+
+```bash
+SSH_FORCED_COMMAND=1
+```
+
+Con `1`, el script no envía ningún comando por SSH: el `forced command` del
+`authorized_keys` es lo único que puede ejecutar esa clave. No hay shell de root.
+
+Con `SSH_FORCED_COMMAND=0`, la clave puede ejecutar cualquier cosa como root; solo
+tiene sentido en una máquina de confianza.
 
 Si prefieres no usar root, crea un usuario en Proxmox con permiso para
 `pct start` y ajusta `PROXMOX_USER`.

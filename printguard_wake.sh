@@ -39,6 +39,7 @@ source "$CONFIG"
 PROXMOX_USER="${PROXMOX_USER:-root}"
 WOL_BROADCAST="${WOL_BROADCAST:-255.255.255.255}"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/printguard_wake}"
+SSH_FORCED_COMMAND="${SSH_FORCED_COMMAND:-0}"
 WAIT_SECONDS="${WAIT_SECONDS:-180}"
 
 health() { curl -fsS --max-time 3 "$PRINTGUARD_HEALTH" >/dev/null 2>&1; }
@@ -91,13 +92,24 @@ fi
 # Start the LXC if it is not running. onboot=1 should normally do this, but
 # this also covers a host that was already up with the LXC stopped.
 if command -v ssh >/dev/null 2>&1; then
-  ssh -i "$SSH_KEY" \
-      -o BatchMode=yes \
-      -o ConnectTimeout=5 \
-      -o StrictHostKeyChecking=accept-new \
-      "$PROXMOX_USER@$PROXMOX_HOST" \
-      "pct status $PROXMOX_LXC | grep -q running || pct start $PROXMOX_LXC" \
-      >>"$LOG" 2>&1 || log "WARN: could not start LXC $PROXMOX_LXC over SSH"
+  if [[ "${SSH_FORCED_COMMAND}" == "1" ]]; then
+    # The key is restricted on Proxmox with a forced command. Sending no command
+    # is required: OpenSSH ignores whatever the client asks for anyway.
+    ssh -n -i "$SSH_KEY" \
+        -o BatchMode=yes \
+        -o ConnectTimeout=5 \
+        -o StrictHostKeyChecking=accept-new \
+        "$PROXMOX_USER@$PROXMOX_HOST" \
+        >>"$LOG" 2>&1 || log "WARN: forced command failed for LXC $PROXMOX_LXC"
+  else
+    ssh -n -i "$SSH_KEY" \
+        -o BatchMode=yes \
+        -o ConnectTimeout=5 \
+        -o StrictHostKeyChecking=accept-new \
+        "$PROXMOX_USER@$PROXMOX_HOST" \
+        "pct status $PROXMOX_LXC | grep -q running || pct start $PROXMOX_LXC" \
+        >>"$LOG" 2>&1 || log "WARN: could not start LXC $PROXMOX_LXC over SSH"
+  fi
 else
   log "WARN: ssh not found; cannot start the LXC explicitly"
 fi
