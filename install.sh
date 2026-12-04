@@ -97,6 +97,7 @@ if [[ -f "${ENV_FILE}" ]]; then
   # shellcheck disable=SC1090
   source "${ENV_FILE}"
 fi
+: "${PROXMOX_LXC:?PROXMOX_LXC is required in ${ENV_FILE}}"
 key="${SSH_KEY:-${DEST}/.ssh/printguard_wake}"
 forced="${SSH_FORCED_COMMAND:-0}"
 if [[ ! -f "${key}" ]]; then
@@ -116,7 +117,7 @@ if [[ -f "${key}.pub" ]]; then
     say ""
     say "Then restrict it on the Proxmox host. Edit /root/.ssh/authorized_keys"
     say "and put this in front of the printguard-wake line:"
-    say "command=\"/usr/sbin/pct status ${PROXMOX_LXC:-202} | grep -q running || /usr/sbin/pct start ${PROXMOX_LXC:-202}\",restrict"
+    say "command=\"/usr/sbin/pct status ${PROXMOX_LXC} | grep -q running || /usr/sbin/pct start ${PROXMOX_LXC}\",restrict"
   fi
 fi
 
