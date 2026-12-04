@@ -240,6 +240,17 @@ El script que se ejecuta es el del repo: `git pull` lo actualiza sin copiarlo a
 
 No edites a mano la copia del repo: haz los cambios en el repositorio y actualiza.
 
+## CT gestionado por HA
+
+Si el LXC está bajo **High Availability** de Proxmox, `pct start` no arranca en
+el acto: responde `Requesting HA start for CT <ID>` y el gestor HA lo levanta en
+segundo plano. El script lo soporta porque después espera a `api/health`.
+
+- `pct status` puede seguir diciendo `stopped` unos segundos; no es un fallo.
+- Si HA tiene el recurso en error o deshabilitado, el CT no arranca y el script
+  termina con `PrintGuard did not answer within 180s`.
+- Para comprobarlo en el host: `ha-manager status` y `pct status <ID>`.
+
 ## Limitaciones
 
 - **Tiempo de arranque**: M93p + LXC + Docker puede tardar 1–2 minutos. La
