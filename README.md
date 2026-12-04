@@ -76,21 +76,69 @@ WAIT_SECONDS=180
 La clave se usa **solo para arrancar el LXC**. El instalador la crea si no
 existe y pregunta si quieres restringirla; lo recomendable es que sí.
 
+### 1. Crear la clave
+
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/printguard_wake -N ""
-ssh-copy-id -i ~/.ssh/printguard_wake.pub root@192.168.20.100
+ssh-keygen -t ed25519 -f ~/.ssh/printguard_wake -N "" -C "printguard-wake"
 ```
 
-Después, en el host Proxmox, edita `/root/.ssh/authorized_keys` y deja la línea
-así:
+Quedan dos archivos:
+
+```
+~/.ssh/printguard_wake       privada   (nunca se comparte)
+~/.ssh/printguard_wake.pub   pública   (esta se exporta)
+```
+
+### 2. Exportar la línea restringida
+
+Sustituye `202` por tu ID de LXC:
+
+```bash
+PUB=$(cat ~/.ssh/printguard_wake.pub)
+cat > ~/printguard_wake_authorized_key.txt <<EOF
+command="/usr/sbin/pct status 202 | grep -q running || /usr/sbin/pct start 202",restrict ${PUB}
+EOF
+```
+
+El archivo contiene exactamente:
 
 ```text
 command="/usr/sbin/pct status 202 | grep -q running || /usr/sbin/pct start 202",restrict ssh-ed25519 AAAA... printguard-wake
 ```
 
-Y en `~/printguard-wake.env`:
+### 3. Llevarla al host Proxmox
 
 ```bash
+scp ~/printguard_wake_authorized_key.txt root@192.168.20.100:/tmp/
+```
+
+En Proxmox:
+
+```bash
+mkdir -p /root/.ssh
+chmod 700 /root/.ssh
+cat /tmp/printguard_wake_authorized_key.txt >> /root/.ssh/authorized_keys
+chmod 600 /root/.ssh/authorized_keys
+rm /tmp/printguard_wake_authorized_key.txt
+```
+
+Si ya hay otras claves, esto **añade** una línea y no toca las demás.
+
+### 4. Verificar
+
+```bash
+ssh -i ~/.ssh/printguard_wake -o BatchMode=yes root@192.168.20.100
+```
+
+Debe ejecutar solo el `pct status/start` y salir. Si abre una shell, la
+restricción no se aplicó.
+
+### 5. Configurar el script
+
+En `~/printguard-wake.env`:
+
+```bash
+SSH_KEY=/home/pi/.ssh/printguard_wake
 SSH_FORCED_COMMAND=1
 ```
 
@@ -99,6 +147,14 @@ Con `1`, el script no envía ningún comando por SSH: el `forced command` del
 
 Con `SSH_FORCED_COMMAND=0`, la clave puede ejecutar cualquier cosa como root; solo
 tiene sentido en una máquina de confianza.
+
+### 6. Copia de la clave privada
+
+```bash
+install -m 600 ~/.ssh/printguard_wake /media/usb/printguard_wake
+```
+
+Nunca la subas a GitHub ni la dejes dentro del repo.
 
 Si prefieres no usar root, crea un usuario en Proxmox con permiso para
 `pct start` y ajusta `PROXMOX_USER`.
