@@ -11,7 +11,8 @@
 set -uo pipefail
 
 CONFIG="${PRINTGUARD_WAKE_CONFIG:-$HOME/printguard-wake.env}"
-LOG="${PRINTGUARD_WAKE_LOG:-$HOME/printer_data/logs/printguard-wake.log}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LOG="${PRINTGUARD_WAKE_LOG:-$SCRIPT_DIR/printguard-wake.log}"
 
 # --- detach: the macro must return at once ---------------------------------
 if [[ "${1:-}" != "--background" ]]; then

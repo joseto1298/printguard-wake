@@ -13,7 +13,7 @@ START_PRINT
 ```
 
 La impresión no espera: el script se separa en segundo plano y deja su registro
-en `~/printer_data/logs/printguard-wake.log`.
+junto al propio script (`~/printguard-wake.log` si está instalado en `/home/pi`).
 
 ## Requisitos
 
@@ -105,7 +105,7 @@ Después: `FIRMWARE_RESTART`.
    hacer nada.
    ```bash
    /home/pi/printguard_wake.sh
-   tail -5 ~/printer_data/logs/printguard-wake.log
+   tail -5 ~/printguard-wake.log
    ```
 2. **LXC parado**:
    ```bash
@@ -130,7 +130,7 @@ Después: `FIRMWARE_RESTART`.
 ## Registro
 
 ```bash
-tail -f ~/printer_data/logs/printguard-wake.log
+tail -f ~/printguard-wake.log
 ```
 
 Cada ejecución deja: comprobación inicial, WOL, arranque del LXC y espera final.

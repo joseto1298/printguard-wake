@@ -50,5 +50,5 @@ Then call _PRINTGUARD_WAKE at the start of START_PRINT.
 
 Edit ${DEST}/printguard-wake.env, then test:
   /home/pi/printguard_wake.sh
-  tail -f ~/printer_data/logs/printguard-wake.log
+  tail -f ~/printguard-wake.log
 EOF
