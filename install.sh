@@ -2,7 +2,7 @@
 #
 # printguard-wake installer.
 #
-# Copies the script, writes the environment file, prepares the SSH key and
+# Configures the script in place, writes the environment file, prepares the SSH key and
 # installs the Klipper macros and the Moonraker update-manager entry.
 # Everything it edits is backed up first. No systemd, no sudo.
 
@@ -10,8 +10,8 @@ set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="${HOME}"
-ENV_FILE="${DEST}/printguard-wake.env"
-SCRIPT="${DEST}/printguard_wake.sh"
+ENV_FILE="${SRC}/printguard-wake.env"
+SCRIPT="${SRC}/printguard_wake.sh"
 CONFIG_DIR="${PRINTER_CONFIG:-${DEST}/printer_data/config}"
 BACKUP_DIR="${DEST}/config_backups/printguard-wake-install-$(date +%Y%m%d-%H%M%S)"
 STAMP="$(date +%Y-%m-%dT%H:%M:%S)"
@@ -88,9 +88,8 @@ else
 fi
 
 # --------------------------------------------------------------- script -----
-backup "${SCRIPT}"
-install -m 755 "${SRC}/printguard_wake.sh" "${SCRIPT}"
-say "installed ${SCRIPT}"
+chmod 755 "${SCRIPT}"
+say "using ${SCRIPT} (the script stays in the repo)"
 
 # ------------------------------------------------------------- ssh key ------
 if [[ -f "${ENV_FILE}" ]]; then
@@ -137,7 +136,7 @@ install_klipper() {
 # DESPERTAR PRINTGUARD AL IMPRIMIR
 ###########################
 [gcode_shell_command PRINTGUARD_WAKE]
-command: ${DEST}/printguard_wake.sh
+command: ${SCRIPT}
 timeout: 5
 verbose: False
 EOF
@@ -211,7 +210,6 @@ type: git_repo
 path: ~/printguard-wake
 origin: ${origin}
 primary_branch: main
-install_script: install.sh
 EOF
   say "added update_manager printguard-wake to moonraker.conf"
 }
@@ -241,7 +239,7 @@ Backups: ${BACKUP_DIR}
 Next steps:
   1. Edit ${ENV_FILE} if needed.
   2. Test: ${SCRIPT}
-     Log:  ${SCRIPT%.sh}.log
+     Log:  ${SRC}/printguard-wake.log
   3. Klipper: FIRMWARE_RESTART
   4. Moonraker: restart it to load the update-manager entry
      (with off_when_shutdown the printer powers off).

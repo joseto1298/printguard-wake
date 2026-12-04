@@ -6,14 +6,14 @@ impresión. Sin systemd, sin `sudo` y sin bloquear `START_PRINT`.
 ```
 START_PRINT
   └─ _PRINTGUARD_WAKE
-       └─ /home/pi/printguard_wake.sh   (vuelve al instante)
+       └─ /home/pi/printguard-wake/printguard_wake.sh   (vuelve al instante)
             ├─ ¿PrintGuard responde?  → fin
             ├─ ¿host Proxmox responde? → pct start <LXC>
             └─ si no → Wake-on-LAN → esperar → pct start
 ```
 
 La impresión no espera: el script se separa en segundo plano y deja su registro
-junto al propio script (`~/printguard-wake.log` si está instalado en `/home/pi`).
+junto al propio script (`~/printguard-wake/printguard-wake.log`).
 
 ## Requisitos
 
@@ -37,8 +37,8 @@ cd ~/printguard-wake
 El instalador:
 
 - Pregunta la URL de salud, IP del host, ID del LXC, MAC, broadcast, clave SSH y espera.
-- Escribe `~/printguard-wake.env` con permisos `600`.
-- Copia `printguard_wake.sh` a `$HOME`.
+- Escribe `~/printguard-wake/printguard-wake.env` con permisos `600`.
+- Deja `printguard_wake.sh` en el repo, sin copiarlo a `$HOME`.
 - Crea la clave SSH si no existe y muestra el `ssh-copy-id`.
 - Añade a Klipper el `gcode_shell_command`, la macro `_PRINTGUARD_WAKE` y la llamada al inicio de `START_PRINT`.
 - Añade el bloque `[update_manager printguard-wake]` a `moonraker.conf`.
@@ -57,7 +57,7 @@ No toca systemd, `sudo` ni sudoers.
 Edita:
 
 ```bash
-nano ~/printguard-wake.env
+nano ~/printguard-wake/printguard-wake.env
 ```
 
 ```bash
@@ -135,7 +135,7 @@ restricción no se aplicó.
 
 ### 5. Configurar el script
 
-En `~/printguard-wake.env`:
+En `~/printguard-wake/printguard-wake.env`:
 
 ```bash
 SSH_KEY=/home/pi/.ssh/printguard_wake
@@ -165,7 +165,7 @@ En `shell_command.cfg`:
 
 ```ini
 [gcode_shell_command PRINTGUARD_WAKE]
-command: /home/pi/printguard_wake.sh
+command: /home/pi/printguard-wake/printguard_wake.sh
 timeout: 5
 verbose: False
 ```
@@ -198,13 +198,13 @@ Después: `FIRMWARE_RESTART`.
 1. **PrintGuard ya arriba**: ejecuta el script; debe salir en menos de 3 s sin
    hacer nada.
    ```bash
-   /home/pi/printguard_wake.sh
-   tail -5 ~/printguard-wake.log
+   /home/pi/printguard-wake/printguard_wake.sh
+   tail -5 ~/printguard-wake/printguard-wake.log
    ```
 2. **LXC parado**:
    ```bash
    ssh -i ~/.ssh/printguard_wake root@HOST "pct stop 202"
-   /home/pi/printguard_wake.sh
+   /home/pi/printguard-wake/printguard_wake.sh
    ```
    Debe arrancarlo y esperar a `api/health`.
 3. **Host apagado**: apaga el M93p, ejecuta el script y comprueba el WOL.
@@ -230,10 +230,10 @@ El repo incluye `moonraker-update-manager.cfg`. Para que Mainsail lo gestione:
    impresora.
 5. En **Mainsail → Actualizaciones** aparecerá `printguard-wake`.
 
-`install_script: install.sh` vuelve a copiar el script a `$HOME` después de cada
-actualización. No edites la copia instalada: cambia el repo y actualiza.
+El script que se ejecuta es el del repo: `git pull` lo actualiza sin copiarlo a
+`$HOME`.
 
-No edites `~/printguard_wake.sh`: los cambios van al repo y se copian a mano.
+No edites a mano la copia del repo: haz los cambios en el repositorio y actualiza.
 
 ## Limitaciones
 
@@ -248,7 +248,7 @@ No edites `~/printguard_wake.sh`: los cambios van al repo y se copian a mano.
 ## Registro
 
 ```bash
-tail -f ~/printguard-wake.log
+tail -f ~/printguard-wake/printguard-wake.log
 ```
 
 Cada ejecución deja: comprobación inicial, WOL, arranque del LXC y espera final.

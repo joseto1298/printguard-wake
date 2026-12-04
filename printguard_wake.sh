@@ -10,8 +10,8 @@
 
 set -uo pipefail
 
-CONFIG="${PRINTGUARD_WAKE_CONFIG:-$HOME/printguard-wake.env}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONFIG="${PRINTGUARD_WAKE_CONFIG:-$SCRIPT_DIR/printguard-wake.env}"
 LOG="${PRINTGUARD_WAKE_LOG:-$SCRIPT_DIR/printguard-wake.log}"
 
 # --- detach: the macro must return at once ---------------------------------
