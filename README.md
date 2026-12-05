@@ -129,6 +129,18 @@ rm /tmp/printguard_wake_authorized_key.txt
 
 Si ya hay otras claves, esto **añade** una línea y no toca las demás.
 
+!!! danger "Solo cuenta la primera línea que coincide"
+    OpenSSH usa la **primera** entrada de `authorized_keys` cuya clave coincida y
+    descarta el resto. Si instalas el script dos veces con VMID distintos, la
+    línea vieja sigue ganando y el `pct` apunta al contenedor equivocado.
+    Antes de añadir la nueva, borra las anteriores de esta clave:
+
+    ```bash
+    grep -v 'printguard-wake$' /root/.ssh/authorized_keys > /tmp/ak \
+      && cat /tmp/ak > /root/.ssh/authorized_keys
+    chmod 600 /root/.ssh/authorized_keys
+    ```
+
 ### 4. Verificar
 
 ```bash
@@ -254,6 +266,41 @@ segundo plano. El script lo soporta porque después espera a `api/health`.
 - Si HA tiene el recurso en error o deshabilitado, el CT no arranca y el script
   termina con `PrintGuard did not answer within 180s`.
 - Para comprobarlo en el host: `ha-manager status` y `pct status <ID>`.
+
+## Problemas
+
+### `Configuration file 'nodes/<nodo>/lxc/202.conf' does not exist`
+
+Caso real (2026-12-05). El log del script lo deja claro:
+
+```text
+2026-12-05 14:25:45 PrintGuard is down; target host 192.168.20.200
+Configuration file 'nodes/lenovo-proxmox/lxc/202.conf' does not exist
+2026-12-05 14:25:47 WARN: forced command failed for LXC 102
+```
+
+`202` es la **IP** de PrintGuard, no el VMID. En `/root/.ssh/authorized_keys`
+había quedado una línea antigua con `pct start 202` para la misma clave; al ser
+la primera coincidencia, OpenSSH ejecutaba esa y nunca llegaba a la de `102`.
+
+Arreglo en el host Proxmox, dejando una sola línea por clave:
+
+```bash
+cp /root/.ssh/authorized_keys /root/.ssh/authorized_keys.bak-$(date +%F)
+grep -n 'printguard-wake' /root/.ssh/authorized_keys   # ver duplicados
+# quitar las líneas con 202 y los duplicados; dejar solo:
+# command="/usr/sbin/pct status 102 | grep -q running || /usr/sbin/pct start 102",restrict ssh-ed25519 AAAA... printguard-wake
+```
+
+### `WARN: forced command failed for LXC <ID>`
+
+El `forced command` devolvió error: VMID inexistente, `pct` sin permisos o clave
+duplicada en `authorized_keys`. Ejecuta la línea a mano en el host para ver el
+error real:
+
+```bash
+/usr/sbin/pct status 102 | grep -q running || /usr/sbin/pct start 102
+```
 
 ## Limitaciones
 

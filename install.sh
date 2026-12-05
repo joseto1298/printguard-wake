@@ -118,6 +118,8 @@ if [[ -f "${key}.pub" ]]; then
     say "Then restrict it on the Proxmox host. Edit /root/.ssh/authorized_keys"
     say "and put this in front of the printguard-wake line:"
     say "command=\"/usr/sbin/pct status ${PROXMOX_LXC} | grep -q running || /usr/sbin/pct start ${PROXMOX_LXC}\",restrict"
+    say "Remove any older printguard-wake line first: only the FIRST match counts,"
+    say "so a stale line with another VMID would win over this one."
   fi
 fi
 
