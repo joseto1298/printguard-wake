@@ -8,6 +8,17 @@
 #
 # No root and no systemd unit needed.
 
+# Re-exec under bash when called as `sh printguard_wake.sh`.
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
+
+# Running it with sudo leaves root-owned files in the printer user's home.
+if [[ ${EUID:-0} -eq 0 ]]; then
+  echo "printguard-wake: run it as the printer user (e.g. pi), not with sudo" >&2
+  exit 1
+fi
+
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

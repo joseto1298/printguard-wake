@@ -26,6 +26,17 @@ junto al propio script (`~/printguard-wake/printguard-wake.log`).
 Si el host está siempre encendido, el WOL nunca se usa; el script solo arranca
 el LXC si hace falta.
 
+El script es para **bash**, sin `sudo`:
+
+```bash
+~/printguard-wake/printguard_wake.sh          # correcto
+sh ~/printguard-wake/printguard_wake.sh       # funciona: se reejecuta con bash
+sudo ~/printguard-wake/printguard_wake.sh     # error: deja ficheros de root en $HOME
+```
+
+No lo lances con `sudo`: la clave y el log son del usuario `pi`, y root dejaría
+`printguard-wake.log` sin permiso de escritura para el usuario.
+
 ## Instalación
 
 ```bash
@@ -266,6 +277,21 @@ segundo plano. El script lo soporta porque después espera a `api/health`.
 - Si HA tiene el recurso en error o deshabilitado, el CT no arranca y el script
   termina con `PrintGuard did not answer within 180s`.
 - Para comprobarlo en el host: `ha-manager status` y `pct status <ID>`.
+
+### `Bad substitution` y `[[: not found`
+
+Lo estás ejecutando con `sh` (dash) en lugar de bash. Desde la versión del
+2026-12-05 el script se reejecuta solo con bash, pero en copias antiguas hay que
+llamarlo con `bash`:
+
+```bash
+bash ~/printguard-wake/printguard_wake.sh
+```
+
+### `printguard-wake: run it as the printer user`
+
+El script se lanzó con `sudo`. Ejecútalo como `pi`; no necesita root y con root
+el log y la clave quedan con dueño equivocado.
 
 ## Problemas
 
