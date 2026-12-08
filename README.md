@@ -1,14 +1,15 @@
 # printguard-wake
 
 Despierta el M93p (Proxmox) y arranca el LXC de PrintGuard cuando empieza una
-Klipper. Sin systemd, sin `sudo` y sin retrasar el arranque.
+Klipper, y lo **apaga** cuando la impresora se apaga. Sin systemd, sin `sudo` y
+sin retrasar el arranque.
 
 ```
-Klipper arranca (sistema_inicio_total)
-  └─ _PRINTGUARD_WAKE
-       └─ /home/pi/printguard-wake/printguard_wake.sh   (vuelve al instante)
-            ├─ ¿PrintGuard responde?  → fin
-            ├─ ¿host Proxmox responde? → pct start <LXC>
+Klipper arranca (sistema_inicio_total)          Klipper va a apagarse (M81)
+  └─ _PRINTGUARD_WAKE                             └─ _PRINTGUARD_STOP
+       └─ printguard_wake.sh  (vuelve al instante)     └─ printguard_stop.sh (vuelve al instante)
+            ├─ ¿PrintGuard responde?  → fin               ├─ ¿está imprimiendo? → fin
+            ├─ ¿host Proxmox responde? → pct start        └─ pct shutdown <LXC>
             └─ si no → Wake-on-LAN → esperar → pct start
 ```
 
@@ -17,10 +18,12 @@ junto al propio script (`~/printguard-wake/printguard-wake.log`).
 
 ## Requisitos
 
-- **Proxmox** con el LXC de PrintGuard en `onboot: 1`.
+- **Proxmox** con el LXC de PrintGuard en `onboot: 1` (y, si el LXC está en HA,
+  los comandos `pct start/shutdown` se reenvían solos al stack HA).
 - **Docker** dentro del LXC con `restart: unless-stopped`.
 - **Wake-on-LAN** activado en la BIOS del M93p y en su NIC.
-- Clave SSH desde la Pi al host Proxmox (solo para `pct start`).
+- Dos claves SSH desde la Pi al host Proxmox: una solo para `pct status/start` y
+  otra solo para `pct shutdown`.
 - `curl`, `ping`, `ssh`, `python3` en la Pi.
 
 Si el host está siempre encendido, el WOL nunca se usa; el script solo arranca
@@ -86,6 +89,9 @@ WAIT_SECONDS=180
 
 La clave se usa **solo para arrancar el LXC**. El instalador la crea si no
 existe y pregunta si quieres restringirla; lo recomendable es que sí.
+
+> Para apagarlo hace falta una **segunda** clave (`printguard_sleep`), con su
+> propia línea restringida. Está en la sección [Apagar PrintGuard](#apagar-printguard).
 
 > **El ID no es la IP.** `192.168.20.202` es la dirección del LXC; su VMID se
 > obtiene con `pct list` en el host. Los ejemplos usan `102`: cámbialo por el
@@ -225,6 +231,57 @@ No hace falta `sudo` ni una unit de systemd.
 
 Después: `FIRMWARE_RESTART`.
 
+## Apagar PrintGuard
+
+`printguard_stop.sh` es el reverso exacto: cuando Klipper va a cortar la
+alimentación, pide `pct shutdown <LXC>` (Proxmox lo reenvía al stack HA si el CT
+está gestionado) y espera a que PrintGuard deje de responder. También vuelve al
+instante, escribe en `printguard-stop.log` y comparte el mismo *lock* que el
+wake, así que encender y apagar seguido no se pisan.
+
+```ini
+# shell_command.cfg
+[gcode_shell_command PRINTGUARD_STOP]
+command: /home/pi/printguard-wake/printguard_stop.sh
+timeout: 5
+verbose: False
+
+# Macros/other_functions.cfg
+[gcode_macro _PRINTGUARD_STOP]
+description: "Apaga el CT de PrintGuard antes de cortar la alimentación"
+gcode:
+    RUN_SHELL_COMMAND CMD=PRINTGUARD_STOP
+
+# Macros/power_management.cfg, en [delayed_gcode poweroff_safe_check]
+    {% else %}
+        _PRINTGUARD_STOP
+        M81
+    {% endif %}
+```
+
+Se engancha ahí a propósito: es la rama que ya ha comprobado que no hay
+impresión en curso, que no hay error y que el hotend está por debajo de 50 °C.
+Así el CT no se apaga si luego la impresora sigue encendida.
+
+!!! warning "El botón APAGAR de Mainsail no ejecuta G-code"
+    Ese botón llama a Moonraker directamente, así que PrintGuard sigue
+    encendido. Para que se apague también, corta con `M81` (`POWER_OFF_SAFE`) o
+    lanza `_PRINTGUARD_STOP` a mano.
+
+### Segunda clave SSH
+
+El stop usa su propia clave, `~/.ssh/printguard_sleep`, restringida a apagar y
+nada más. En `/root/.ssh/authorized_keys` del Proxmox:
+
+```
+command="/usr/sbin/pct shutdown 102 --timeout 30",restrict ssh-ed25519 AAAA... printguard-stop
+```
+
+La clave del wake se queda como está (`pct status/start`): una no puede hacer el
+trabajo de la otra. El script comprueba antes el estado de la impresora con
+Moonraker y **no apaga PrintGuard si `print_stats` está en `printing` o
+`paused`**; `FORCE=1` salta esa protección para pruebas.
+
 ## Pruebas
 
 1. **PrintGuard ya arriba**: ejecuta el script; debe salir en menos de 3 s sin
@@ -242,6 +299,19 @@ Después: `FIRMWARE_RESTART`.
 3. **Host apagado**: apaga el M93p, ejecuta el script y comprueba el WOL.
 4. **Impresión real**: lanza una pieza y revisa el log; PrintGuard debe estar
    arriba antes de la primera capa.
+5. **Apagado** (sin imprimir):
+   ```bash
+   /home/pi/printguard-wake/printguard_stop.sh
+   tail -5 ~/printguard-wake/printguard-stop.log
+   curl -s -o /dev/null -w '%{http_code}\n' http://192.168.20.202:8000/api/health
+   ```
+   Debe pedir el shutdown y terminar con `PrintGuard is down`; el health deja de
+   responder.
+6. **Protección**: con una impresión en marcha, ejecuta el stop; debe salir con
+   `printer is printing; not stopping PrintGuard` y no tocar el CT.
+7. **Ciclo completo**: apaga la impresora (deja que `POWER_OFF_SAFE` corte),
+   comprueba que el CT se apaga y enciéndela: `sistema_inicio_total` debe
+   despertarlo otra vez.
 
 ## Actualizaciones con Moonraker
 

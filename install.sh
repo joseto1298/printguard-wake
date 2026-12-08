@@ -12,6 +12,7 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="${HOME}"
 ENV_FILE="${SRC}/printguard-wake.env"
 SCRIPT="${SRC}/printguard_wake.sh"
+STOP_SCRIPT="${SRC}/printguard_stop.sh"
 CONFIG_DIR="${PRINTER_CONFIG:-${DEST}/printer_data/config}"
 BACKUP_DIR="${DEST}/config_backups/printguard-wake-install-$(date +%Y%m%d-%H%M%S)"
 STAMP="$(date +%Y-%m-%dT%H:%M:%S)"
@@ -74,7 +75,10 @@ PROXMOX_MAC=${mac}
 WOL_BROADCAST=${broadcast}
 SSH_KEY=${key}
 SSH_FORCED_COMMAND=${forced:-0}
+SSH_STOP_KEY=${DEST}/.ssh/printguard_sleep
+SSH_STOP_FORCED_COMMAND=1
 WAIT_SECONDS=${wait}
+STOP_WAIT_SECONDS=90
 EOF
   chmod 600 "${ENV_FILE}"
   say "wrote ${ENV_FILE}"
@@ -89,7 +93,8 @@ fi
 
 # --------------------------------------------------------------- script -----
 chmod 755 "${SCRIPT}"
-say "using ${SCRIPT} (the script stays in the repo)"
+chmod 755 "${STOP_SCRIPT}" 2>/dev/null || true
+say "using ${SCRIPT} and ${STOP_SCRIPT} (the scripts stay in the repo)"
 
 # ------------------------------------------------------------- ssh key ------
 if [[ -f "${ENV_FILE}" ]]; then
@@ -100,6 +105,7 @@ fi
 : "${PROXMOX_LXC:?PROXMOX_LXC is required in ${ENV_FILE}}"
 key="${SSH_KEY:-${DEST}/.ssh/printguard_wake}"
 forced="${SSH_FORCED_COMMAND:-0}"
+stop_key="${SSH_STOP_KEY:-${DEST}/.ssh/printguard_sleep}"
 if [[ ! -f "${key}" ]]; then
   if [[ -t 0 ]]; then
     read -r -p "SSH key ${key} does not exist. Create it now? [Y/n]: " answer
@@ -121,6 +127,23 @@ if [[ -f "${key}.pub" ]]; then
     say "Remove any older printguard-wake line first: only the FIRST match counts,"
     say "so a stale line with another VMID would win over this one."
   fi
+fi
+
+# ---------------------------------------------------------- stop ssh key ----
+# The stop uses its own key so the wake key can never shut the LXC down.
+if [[ ! -f "${stop_key}" ]] && [[ -t 0 ]]; then
+  read -r -p "SSH key ${stop_key} does not exist. Create it now? [Y/n]: " answer
+  if [[ "${answer:-Y}" =~ ^[Yy] ]]; then
+    mkdir -p "$(dirname "${stop_key}")"
+    ssh-keygen -t ed25519 -f "${stop_key}" -N "" -C "printguard-stop"
+    say "created ${stop_key}"
+  fi
+fi
+if [[ -f "${stop_key}.pub" ]]; then
+  say ""
+  say "Add this line to /root/.ssh/authorized_keys on the Proxmox host so the stop key"
+  say "can shut the LXC down (and nothing else):"
+  say "command=\"/usr/sbin/pct shutdown ${PROXMOX_LXC} --timeout 30\",restrict $(cat "${stop_key}.pub")"
 fi
 
 # ------------------------------------------------------------- klipper ------
@@ -147,6 +170,21 @@ EOF
     say "added PRINTGUARD_WAKE to shell_command.cfg"
   fi
 
+  if [[ -f "${shell_cfg}" ]] && ! grep -q '^\[gcode_shell_command PRINTGUARD_STOP\]' "${shell_cfg}"; then
+    backup "${shell_cfg}"
+    cat >>"${shell_cfg}" <<EOF
+
+###########################
+# APAGAR PRINTGUARD AL APAGAR LA IMPRESORA
+###########################
+[gcode_shell_command PRINTGUARD_STOP]
+command: ${STOP_SCRIPT}
+timeout: 5
+verbose: False
+EOF
+    say "added PRINTGUARD_STOP to shell_command.cfg"
+  fi
+
   if [[ -f "${other_cfg}" ]] && ! grep -q '^\[gcode_macro _PRINTGUARD_WAKE\]' "${other_cfg}"; then
     backup "${other_cfg}"
     cat >>"${other_cfg}" <<'EOF'
@@ -160,6 +198,49 @@ gcode:
     RUN_SHELL_COMMAND CMD=PRINTGUARD_WAKE
 EOF
     say "added _PRINTGUARD_WAKE to other_functions.cfg"
+  fi
+
+  if [[ -f "${other_cfg}" ]] && ! grep -q '^\[gcode_macro _PRINTGUARD_STOP\]' "${other_cfg}"; then
+    backup "${other_cfg}"
+    cat >>"${other_cfg}" <<'EOF'
+
+###########################
+# APAGAR PRINTGUARD AL APAGAR LA IMPRESORA
+###########################
+[gcode_macro _PRINTGUARD_STOP]
+description: "Apaga el CT de PrintGuard antes de cortar la alimentación"
+gcode:
+    RUN_SHELL_COMMAND CMD=PRINTGUARD_STOP
+EOF
+    say "added _PRINTGUARD_STOP to other_functions.cfg"
+  fi
+
+  power_cfg="${CONFIG_DIR}/Macros/power_management.cfg"
+  if [[ -f "${power_cfg}" ]] && grep -q '^\[delayed_gcode poweroff_safe_check\]' "${power_cfg}" \
+     && ! grep -q '_PRINTGUARD_STOP' "${power_cfg}"; then
+    backup "${power_cfg}"
+    python3 - "${power_cfg}" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines()
+out = []
+inside = False
+inserted = False
+for line in lines:
+    if line.strip() == "[delayed_gcode poweroff_safe_check]":
+        inside = True
+    if inside and not inserted and line.strip() == "M81":
+        indent = line[:len(line) - len(line.lstrip())]
+        out.append(indent + "_PRINTGUARD_STOP")
+        inserted = True
+    out.append(line)
+if not inserted:
+    raise SystemExit("poweroff_safe_check M81 not found")
+path.write_text("\n".join(out) + "\n", encoding="utf-8")
+PY
+    say "added _PRINTGUARD_STOP before M81 in power_management.cfg"
   fi
 
   # Old installs called it from START_PRINT; remove that line if present.
@@ -248,9 +329,11 @@ Backups: ${BACKUP_DIR}
 
 Next steps:
   1. Edit ${ENV_FILE} if needed.
-  2. Test: ${SCRIPT}
+  2. Add the stop key line to /root/.ssh/authorized_keys on Proxmox (printed above).
+  3. Test: ${SCRIPT}
      Log:  ${SRC}/printguard-wake.log
-  3. Klipper: FIRMWARE_RESTART
-  4. Moonraker: restart it to load the update-manager entry
+     Stop: ${STOP_SCRIPT}   (log ${SRC}/printguard-stop.log)
+  4. Klipper: FIRMWARE_RESTART
+  5. Moonraker: restart it to load the update-manager entry
      (with off_when_shutdown the printer powers off).
 EOF

@@ -56,10 +56,12 @@ WAIT_SECONDS="${WAIT_SECONDS:-180}"
 health() { curl -fsS --max-time 3 "$PRINTGUARD_HEALTH" >/dev/null 2>&1; }
 host_up() { ping -c1 -W1 "$PROXMOX_HOST" >/dev/null 2>&1; }
 
-# One run at a time; a second print starting must not stack WOL packets.
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/printguard-wake.lock"
-if command -v flock >/dev/null 2>&1 && ! flock -n 9; then
-  log "another wake is already running; skipping"
+# One run at a time; wake and stop share the lock so they never overlap. A stop
+# in progress is waited for: turning the printer on right after turning it off
+# still ends with PrintGuard running.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/printguard-power.lock"
+if command -v flock >/dev/null 2>&1 && ! flock -w "${LOCK_WAIT:-240}" 9; then
+  log "another printguard action is already running; skipping"
   exit 0
 fi
 
