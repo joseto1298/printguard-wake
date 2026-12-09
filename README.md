@@ -7,14 +7,18 @@ sin retrasar el arranque.
 ```
 Klipper arranca (sistema_inicio_total)          Klipper va a apagarse (M81)
   └─ _PRINTGUARD_WAKE                             └─ _PRINTGUARD_STOP
-       └─ printguard_wake.sh  (vuelve al instante)     └─ printguard_stop.sh (vuelve al instante)
+       └─ printguard_wake.sh  (vuelve al instante)     └─ printguard_stop.sh --wait (espera)
             ├─ ¿PrintGuard responde?  → fin               ├─ ¿está imprimiendo? → fin
-            ├─ ¿host Proxmox responde? → pct start        └─ pct shutdown <LXC>
+            ├─ ¿host Proxmox responde? → pct start        └─ pct shutdown <LXC> y espera el health
             └─ si no → Wake-on-LAN → esperar → pct start
 ```
 
-La impresión no espera: el script se separa en segundo plano y deja su registro
-junto al propio script (`~/printguard-wake/printguard-wake.log`).
+La impresión no espera: el wake se separa en segundo plano. El stop, en cambio,
+se ejecuta **síncrono** (`--wait`) porque M81 apaga `klipper.service` y con él
+todo su *cgroup*; un hijo separado moriría antes de que el LXC termine de
+apagarse. El apagado de la impresora se retrasa lo que tarde PrintGuard (unos
+20 s; tope 90 s). Cada script deja su registro junto a sí mismo
+(`~/printguard-wake/printguard-wake.log` y `printguard-stop.log`).
 
 ## Requisitos
 
@@ -233,17 +237,19 @@ Después: `FIRMWARE_RESTART`.
 
 ## Apagar PrintGuard
 
-`printguard_stop.sh` es el reverso exacto: cuando Klipper va a cortar la
+`printguard_stop.sh` es el reverso: cuando Klipper va a cortar la
 alimentación, pide `pct shutdown <LXC>` (Proxmox lo reenvía al stack HA si el CT
-está gestionado) y espera a que PrintGuard deje de responder. También vuelve al
-instante, escribe en `printguard-stop.log` y comparte el mismo *lock* que el
-wake, así que encender y apagar seguido no se pisan.
+está gestionado) y espera a que PrintGuard deje de responder. Escribe en
+`printguard-stop.log` y comparte el mismo *lock* que el wake, así que encender y
+apagar seguido no se pisan.
+
+Klipper lo llama con `--wait` para que el script termine **antes** de `M81`:
 
 ```ini
 # shell_command.cfg
 [gcode_shell_command PRINTGUARD_STOP]
-command: /home/pi/printguard-wake/printguard_stop.sh
-timeout: 5
+command: /home/pi/printguard-wake/printguard_stop.sh --wait
+timeout: 150
 verbose: False
 
 # Macros/other_functions.cfg
@@ -258,6 +264,16 @@ gcode:
         M81
     {% endif %}
 ```
+
+El `--wait` no es opcional: el proceso nace dentro del *cgroup* de
+`klipper.service`, y `M81` detiene ese servicio. Con el modo antiguo (separado
+con `nohup`) el script moría al apagarse Klipper y el CT seguía encendido. Sin
+argumentos sigue separándose, para lanzarlo a mano.
+
+El `timeout` de 150 s cubre el `STOP_WAIT_SECONDS` de 90 s más el SSH. Si el
+script no puede con su tarea (config o clave ausentes, PrintGuard aún responde),
+lo anota en el log y **sale con 0**: el apagado de la impresora nunca se queda
+bloqueado por PrintGuard.
 
 Se engancha ahí a propósito: es la rama que ya ha comprobado que no hay
 impresión en curso, que no hay error y que el hotend está por debajo de 50 °C.

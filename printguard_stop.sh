@@ -3,8 +3,19 @@
 # printguard_stop.sh
 #
 # Stops the PrintGuard LXC when the printer is powered off (POWER_OFF_SAFE).
-# It is the counterpart of printguard_wake.sh: returns immediately and works in
-# the background so it never delays Klipper.
+# It is the counterpart of printguard_wake.sh.
+#
+# Modes:
+#   (no args)  detach and return at once, for manual use.
+#   --wait     run in the foreground until PrintGuard is down (or the wait
+#              expires). Klipper must use this: the process lives in the
+#              klipper.service cgroup, and M81 stops that service, so a
+#              detached child would be killed before the LXC finishes shutting
+#              down.
+#
+# It is best-effort: every failure path exits 0 so that M81 always runs and the
+# printer is never left on because PrintGuard could not be stopped. Problems go
+# to printguard-stop.log.
 #
 # No root and no systemd unit needed. The SSH key must be restricted on Proxmox
 # to `pct shutdown <vmid> --timeout 30` (see README).
@@ -26,18 +37,22 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG="${PRINTGUARD_STOP_CONFIG:-${PRINTGUARD_WAKE_CONFIG:-$SCRIPT_DIR/printguard-wake.env}}"
 LOG="${PRINTGUARD_STOP_LOG:-$SCRIPT_DIR/printguard-stop.log}"
 
-# --- detach: the macro must return at once ---------------------------------
-if [[ "${1:-}" != "--background" ]]; then
-  mkdir -p "$(dirname "$LOG")"
-  nohup "$0" --background >>"$LOG" 2>&1 &
-  exit 0
-fi
+# --- detach unless the caller wants to wait --------------------------------
+case "${1:-}" in
+  --wait|--background) shift ;;
+  *)
+    mkdir -p "$(dirname "$LOG")"
+    nohup "$0" --wait "$@" >>"$LOG" 2>&1 &
+    exit 0
+    ;;
+esac
+exec >>"$LOG" 2>&1
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
 
 if [[ ! -f "$CONFIG" ]]; then
   log "ERROR: missing config $CONFIG"
-  exit 1
+  exit 0
 fi
 
 # shellcheck disable=SC1090
@@ -97,7 +112,7 @@ fi
 
 if [[ ! -f "$SSH_STOP_KEY" ]]; then
   log "ERROR: missing SSH key $SSH_STOP_KEY"
-  exit 1
+  exit 0
 fi
 
 if [[ "${SSH_STOP_FORCED_COMMAND}" == "1" ]]; then
@@ -129,7 +144,7 @@ deadline=$((SECONDS + STOP_WAIT_SECONDS))
 while health; do
   if (( SECONDS >= deadline )); then
     log "ERROR: PrintGuard still answers after ${STOP_WAIT_SECONDS}s"
-    exit 1
+    exit 0
   fi
   sleep 3
 done

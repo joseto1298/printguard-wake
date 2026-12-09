@@ -178,8 +178,8 @@ EOF
 # APAGAR PRINTGUARD AL APAGAR LA IMPRESORA
 ###########################
 [gcode_shell_command PRINTGUARD_STOP]
-command: ${STOP_SCRIPT}
-timeout: 5
+command: ${STOP_SCRIPT} --wait
+timeout: 150
 verbose: False
 EOF
     say "added PRINTGUARD_STOP to shell_command.cfg"
